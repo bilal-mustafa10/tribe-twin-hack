@@ -1,0 +1,13 @@
+[project]
+name = "tribetwin"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.13.5",
+    "fastapi>=0.136.1",
+    "openai>=2.36.0",
+    "pipecat-ai[elevenlabs,google,openai,runner,silero]>=1.1.0",
+    "python-dotenv>=1.2.2",
+    "uvicorn>=0.46.0",
+]
