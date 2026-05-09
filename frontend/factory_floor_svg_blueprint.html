@@ -1,0 +1,282 @@
+<h2 class="sr-only">Interactive SVG factory floor plan blueprint with clickable machine nodes arranged in zones</h2>
+<style>
+  .zone-label { font-size: 11px; fill: var(--color-text-tertiary); letter-spacing: 1px; }
+  .m-rect { cursor: pointer; transition: opacity 0.15s; }
+  .m-rect:hover { opacity: 0.85; }
+  .m-label { pointer-events: none; }
+  .m-id { pointer-events: none; }
+  .wall { stroke: var(--color-text-primary); stroke-width: 2.5; fill: none; opacity: 0.7; }
+  .wall-inner { stroke: var(--color-text-primary); stroke-width: 1; fill: none; opacity: 0.3; stroke-dasharray: 6 3; }
+  .door { stroke: var(--color-text-secondary); stroke-width: 1.5; fill: none; opacity: 0.5; }
+  .pipe { stroke: var(--color-text-tertiary); stroke-width: 1.5; fill: none; stroke-dasharray: 8 4; opacity: 0.4; }
+  .floor-mark { fill: var(--color-text-tertiary); opacity: 0.15; }
+  .info-panel {
+    margin-top: 12px;
+    background: var(--color-background-primary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    padding: 16px 20px;
+    display: none;
+    font-size: 13px;
+    color: var(--color-text-primary);
+  }
+  .info-panel.visible { display: block; }
+  .info-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .info-title { font-weight: 500; font-size: 15px; }
+  .info-close { cursor: pointer; color: var(--color-text-tertiary); padding: 2px 6px; border-radius: var(--border-radius-md); }
+  .info-close:hover { background: var(--color-background-secondary); }
+  .info-row { display: flex; gap: 8px; margin-bottom: 6px; }
+  .info-label { color: var(--color-text-secondary); min-width: 110px; font-size: 12px; }
+  .info-val { font-size: 13px; }
+  .info-val.empty { color: var(--color-text-tertiary); font-style: italic; }
+  .pct-bar-lg { height: 4px; background: var(--color-border-tertiary); border-radius: 2px; margin-top: 8px; width: 100%; overflow: hidden; }
+  .pct-fill-lg { height: 100%; border-radius: 2px; }
+  .mentioned rect { stroke: #EF9F27 !important; stroke-width: 2.5 !important; }
+  .legend { display: flex; gap: 16px; margin-top: 10px; font-size: 11px; color: var(--color-text-secondary); align-items: center; flex-wrap: wrap; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+</style>
+
+<svg width="100%" viewBox="0 0 680 520" xmlns="http://www.w3.org/2000/svg">
+  <!-- Outer walls -->
+  <rect class="wall" x="20" y="20" width="640" height="480" rx="2"/>
+
+  <!-- Zone dividers -->
+  <line class="wall-inner" x1="340" y1="20" x2="340" y2="340"/>
+  <line class="wall-inner" x1="20" y1="340" x2="660" y2="340"/>
+  <line class="wall-inner" x1="340" y1="340" x2="340" y2="500"/>
+
+  <!-- Doors -->
+  <path class="door" d="M 20 240 Q 0 240 0 260" />
+  <rect x="14" y="238" width="12" height="26" rx="2" fill="var(--color-background-primary)" stroke="var(--color-text-secondary)" stroke-width="1" opacity="0.5"/>
+  <path class="door" d="M 660 420 Q 680 420 680 440" />
+  <rect x="654" y="418" width="12" height="26" rx="2" fill="var(--color-background-primary)" stroke="var(--color-text-secondary)" stroke-width="1" opacity="0.5"/>
+
+  <!-- Floor grid marks -->
+  <g>
+    <line class="floor-mark" x1="100" y1="20" x2="100" y2="500" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="180" y1="20" x2="180" y2="500" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="260" y1="20" x2="260" y2="500" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="420" y1="20" x2="420" y2="500" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="500" y1="20" x2="500" y2="500" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="580" y1="20" x2="580" y2="500" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="20" y1="100" x2="660" y2="100" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="20" y1="180" x2="660" y2="180" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="20" y1="260" x2="660" y2="260" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+    <line class="floor-mark" x1="20" y1="420" x2="660" y2="420" stroke-width="0.5" stroke="var(--color-text-tertiary)"/>
+  </g>
+
+  <!-- Pipe runs -->
+  <path class="pipe" d="M 40 50 L 40 310 L 320 310"/>
+  <path class="pipe" d="M 360 50 L 630 50 L 630 310"/>
+  <path class="pipe" d="M 40 370 L 320 370 L 320 470"/>
+
+  <!-- Zone labels -->
+  <text class="zone-label" x="160" y="42">MACHINING BAY</text>
+  <text class="zone-label" x="480" y="42">ASSEMBLY LINE</text>
+  <text class="zone-label" x="130" y="360">UTILITIES</text>
+  <text class="zone-label" x="470" y="360">PACKAGING &amp; DISPATCH</text>
+
+  <!-- === MACHINING BAY === -->
+  <!-- CNC Mill A-01 -->
+  <g class="m-rect" id="m0" onclick="sel(0)">
+    <rect x="60" y="65" width="120" height="90" rx="4" fill="#85B7EB" fill-opacity="0.2" stroke="#378ADD" stroke-width="1"/>
+    <text class="m-id" x="120" y="85" text-anchor="middle" font-size="10" font-weight="500" fill="#185FA5" opacity="0.7">A-01</text>
+    <text class="m-label" x="120" y="105" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">CNC mill</text>
+    <circle cx="165" cy="78" r="4" fill="#639922"/>
+    <!-- Machine detail shapes -->
+    <rect x="80" y="120" width="30" height="8" rx="2" fill="#378ADD" opacity="0.15"/>
+    <rect x="115" y="120" width="45" height="8" rx="2" fill="#378ADD" opacity="0.1"/>
+    <rect x="72" y="135" width="16" height="16" rx="2" fill="#378ADD" opacity="0.08"/>
+  </g>
+
+  <!-- Lathe A-02 -->
+  <g class="m-rect" id="m1" onclick="sel(1)">
+    <rect x="200" y="65" width="120" height="90" rx="4" fill="#85B7EB" fill-opacity="0.2" stroke="#378ADD" stroke-width="1"/>
+    <text class="m-id" x="260" y="85" text-anchor="middle" font-size="10" font-weight="500" fill="#185FA5" opacity="0.7">A-02</text>
+    <text class="m-label" x="260" y="105" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Lathe</text>
+    <circle cx="305" cy="78" r="4" fill="#639922"/>
+    <ellipse cx="260" cy="132" rx="30" ry="8" fill="#378ADD" opacity="0.1"/>
+    <line x1="230" y1="132" x2="290" y2="132" stroke="#378ADD" stroke-width="0.5" opacity="0.3"/>
+  </g>
+
+  <!-- Press Brake B-03 -->
+  <g class="m-rect" id="m2" onclick="sel(2)">
+    <rect x="60" y="185" width="120" height="90" rx="4" fill="#F0997B" fill-opacity="0.2" stroke="#D85A30" stroke-width="1"/>
+    <text class="m-id" x="120" y="205" text-anchor="middle" font-size="10" font-weight="500" fill="#993C1D" opacity="0.7">B-03</text>
+    <text class="m-label" x="120" y="225" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Press brake</text>
+    <circle cx="165" cy="198" r="4" fill="#EF9F27"/>
+    <rect x="80" y="245" width="80" height="6" rx="1" fill="#D85A30" opacity="0.1"/>
+    <path d="M90 255 L150 255 L140 265 L100 265Z" fill="#D85A30" opacity="0.08"/>
+  </g>
+
+  <!-- Spot Welder B-04 -->
+  <g class="m-rect" id="m3" onclick="sel(3)">
+    <rect x="200" y="185" width="120" height="90" rx="4" fill="#F0997B" fill-opacity="0.2" stroke="#D85A30" stroke-width="1"/>
+    <text class="m-id" x="260" y="205" text-anchor="middle" font-size="10" font-weight="500" fill="#993C1D" opacity="0.7">B-04</text>
+    <text class="m-label" x="260" y="225" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Spot welder</text>
+    <circle cx="305" cy="198" r="4" fill="#639922"/>
+    <circle cx="250" cy="252" r="6" fill="#D85A30" opacity="0.1" stroke="#D85A30" stroke-width="0.5" opacity="0.2"/>
+    <circle cx="270" cy="252" r="6" fill="#D85A30" opacity="0.1" stroke="#D85A30" stroke-width="0.5" opacity="0.2"/>
+  </g>
+
+  <!-- === ASSEMBLY LINE === -->
+  <!-- Conveyor C-05 -->
+  <g class="m-rect" id="m4" onclick="sel(4)">
+    <rect x="370" y="70" width="270" height="55" rx="4" fill="#5DCAA5" fill-opacity="0.2" stroke="#1D9E75" stroke-width="1"/>
+    <text class="m-id" x="505" y="88" text-anchor="middle" font-size="10" font-weight="500" fill="#0F6E56" opacity="0.7">C-05</text>
+    <text class="m-label" x="505" y="108" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Conveyor belt</text>
+    <circle cx="625" cy="83" r="4" fill="#639922"/>
+    <!-- Belt detail -->
+    <line x1="385" y1="115" x2="625" y2="115" stroke="#1D9E75" stroke-width="1" opacity="0.2"/>
+    <line x1="400" y1="112" x2="400" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <line x1="430" y1="112" x2="430" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <line x1="460" y1="112" x2="460" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <line x1="490" y1="112" x2="490" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <line x1="520" y1="112" x2="520" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <line x1="550" y1="112" x2="550" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <line x1="580" y1="112" x2="580" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <line x1="610" y1="112" x2="610" y2="118" stroke="#1D9E75" stroke-width="0.5" opacity="0.15"/>
+    <!-- Arrow showing direction -->
+    <polygon points="620,115 612,111 612,119" fill="#1D9E75" opacity="0.25"/>
+  </g>
+
+  <!-- Robot Arm C-06 -->
+  <g class="m-rect" id="m5" onclick="sel(5)">
+    <rect x="370" y="150" width="120" height="90" rx="4" fill="#5DCAA5" fill-opacity="0.2" stroke="#1D9E75" stroke-width="1"/>
+    <text class="m-id" x="430" y="170" text-anchor="middle" font-size="10" font-weight="500" fill="#0F6E56" opacity="0.7">C-06</text>
+    <text class="m-label" x="430" y="190" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Robot arm</text>
+    <circle cx="475" cy="163" r="4" fill="#639922"/>
+    <!-- Arm shape -->
+    <line x1="430" y1="210" x2="430" y2="228" stroke="#1D9E75" stroke-width="2" opacity="0.3"/>
+    <line x1="430" y1="228" x2="455" y2="218" stroke="#1D9E75" stroke-width="1.5" opacity="0.25"/>
+    <circle cx="455" cy="218" r="3" fill="none" stroke="#1D9E75" stroke-width="1" opacity="0.3"/>
+  </g>
+
+  <!-- QC Station C-07 -->
+  <g class="m-rect" id="m6" onclick="sel(6)">
+    <rect x="510" y="150" width="130" height="90" rx="4" fill="#5DCAA5" fill-opacity="0.2" stroke="#1D9E75" stroke-width="1"/>
+    <text class="m-id" x="575" y="170" text-anchor="middle" font-size="10" font-weight="500" fill="#0F6E56" opacity="0.7">C-07</text>
+    <text class="m-label" x="575" y="190" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">QC station</text>
+    <circle cx="625" cy="163" r="4" fill="#639922"/>
+    <rect x="540" y="210" width="70" height="12" rx="2" fill="#1D9E75" opacity="0.08"/>
+    <rect x="545" y="213" width="8" height="6" rx="1" fill="#1D9E75" opacity="0.15"/>
+    <rect x="557" y="213" width="8" height="6" rx="1" fill="#1D9E75" opacity="0.15"/>
+    <rect x="569" y="213" width="8" height="6" rx="1" fill="#639922" opacity="0.2"/>
+  </g>
+
+  <!-- === UTILITIES === -->
+  <!-- Compressor D-07 -->
+  <g class="m-rect" id="m7" onclick="sel(7)">
+    <rect x="50" y="375" width="130" height="90" rx="4" fill="#B4B2A9" fill-opacity="0.2" stroke="#888780" stroke-width="1"/>
+    <text class="m-id" x="115" y="395" text-anchor="middle" font-size="10" font-weight="500" fill="#5F5E5A" opacity="0.7">D-07</text>
+    <text class="m-label" x="115" y="415" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Compressor</text>
+    <circle cx="165" cy="388" r="4" fill="#639922"/>
+    <circle cx="100" cy="445" r="14" fill="none" stroke="#888780" stroke-width="1" opacity="0.2"/>
+    <circle cx="100" cy="445" r="6" fill="#888780" opacity="0.08"/>
+    <rect x="130" y="438" width="30" height="14" rx="3" fill="#888780" opacity="0.08"/>
+  </g>
+
+  <!-- Generator D-08 -->
+  <g class="m-rect" id="m8" onclick="sel(8)">
+    <rect x="200" y="375" width="120" height="90" rx="4" fill="#B4B2A9" fill-opacity="0.2" stroke="#888780" stroke-width="1"/>
+    <text class="m-id" x="260" y="395" text-anchor="middle" font-size="10" font-weight="500" fill="#5F5E5A" opacity="0.7">D-08</text>
+    <text class="m-label" x="260" y="415" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Generator</text>
+    <circle cx="305" cy="388" r="4" fill="#EF9F27"/>
+    <rect x="225" y="438" width="70" height="10" rx="2" fill="#888780" opacity="0.08"/>
+    <path d="M245 450 L250 438 L255 450 L260 438 L265 450" stroke="#888780" stroke-width="0.8" fill="none" opacity="0.2"/>
+  </g>
+
+  <!-- === PACKAGING === -->
+  <!-- Packaging Line E-09 -->
+  <g class="m-rect" id="m9" onclick="sel(9)">
+    <rect x="370" y="370" width="270" height="50" rx="4" fill="#AFA9EC" fill-opacity="0.2" stroke="#7F77DD" stroke-width="1"/>
+    <text class="m-id" x="505" y="388" text-anchor="middle" font-size="10" font-weight="500" fill="#534AB7" opacity="0.7">E-09</text>
+    <text class="m-label" x="505" y="406" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Packaging line</text>
+    <circle cx="625" cy="383" r="4" fill="#E24B4A"/>
+  </g>
+
+  <!-- Shrink Wrapper E-10 -->
+  <g class="m-rect" id="m10" onclick="sel(10)">
+    <rect x="370" y="435" width="130" height="55" rx="4" fill="#AFA9EC" fill-opacity="0.2" stroke="#7F77DD" stroke-width="1"/>
+    <text class="m-id" x="435" y="453" text-anchor="middle" font-size="10" font-weight="500" fill="#534AB7" opacity="0.7">E-10</text>
+    <text class="m-label" x="435" y="473" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Shrink wrapper</text>
+    <circle cx="485" cy="448" r="4" fill="#639922"/>
+  </g>
+
+  <!-- Loading Dock E-11 -->
+  <g class="m-rect" id="m11" onclick="sel(11)">
+    <rect x="520" y="435" width="120" height="55" rx="4" fill="#AFA9EC" fill-opacity="0.2" stroke="#7F77DD" stroke-width="1"/>
+    <text class="m-id" x="580" y="453" text-anchor="middle" font-size="10" font-weight="500" fill="#534AB7" opacity="0.7">E-11</text>
+    <text class="m-label" x="580" y="473" text-anchor="middle" font-size="13" font-weight="500" fill="var(--color-text-primary)">Loading dock</text>
+    <circle cx="625" cy="448" r="4" fill="#639922"/>
+    <!-- Dock detail -->
+    <rect x="630" y="450" width="20" height="30" rx="1" fill="none" stroke="#7F77DD" stroke-width="0.5" opacity="0.3"/>
+  </g>
+
+  <!-- Flow arrows between zones -->
+  <defs>
+    <marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M2 2L8 5L2 8" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <line x1="320" y1="155" x2="365" y2="95" stroke="var(--color-text-tertiary)" stroke-width="1" opacity="0.3" marker-end="url(#fa)"/>
+  <line x1="505" y1="130" x2="505" y2="145" stroke="var(--color-text-tertiary)" stroke-width="1" opacity="0.3" marker-end="url(#fa)"/>
+  <line x1="575" y1="245" x2="505" y2="365" stroke="var(--color-text-tertiary)" stroke-width="1" opacity="0.3" marker-end="url(#fa)"/>
+  <line x1="505" y1="425" x2="435" y2="430" stroke="var(--color-text-tertiary)" stroke-width="1" opacity="0.3" marker-end="url(#fa)"/>
+  <line x1="505" y1="425" x2="580" y2="430" stroke="var(--color-text-tertiary)" stroke-width="1" opacity="0.3" marker-end="url(#fa)"/>
+</svg>
+
+<div class="legend">
+  <span><span class="legend-dot" style="background:#85B7EB"></span> Machining</span>
+  <span><span class="legend-dot" style="background:#5DCAA5"></span> Assembly</span>
+  <span><span class="legend-dot" style="background:#B4B2A9"></span> Utilities</span>
+  <span><span class="legend-dot" style="background:#AFA9EC"></span> Packaging</span>
+  <span style="margin-left: 8px"><span class="dot dot-green" style="margin-right:3px"></span> OK</span>
+  <span><span class="dot dot-amber" style="margin-right:3px"></span> Attention</span>
+  <span><span class="dot dot-red" style="margin-right:3px"></span> Down</span>
+</div>
+
+<div class="info-panel" id="info-panel">
+  <div class="info-header">
+    <span class="info-title" id="info-title"></span>
+    <span class="info-close" onclick="document.getElementById('info-panel').classList.remove('visible')"><i class="ti ti-x" aria-hidden="true"></i></span>
+  </div>
+  <div id="info-body"></div>
+  <div class="pct-bar-lg"><div class="pct-fill-lg" id="info-pct" style="width:0"></div></div>
+</div>
+
+<script>
+const data = [
+  {id:"A-01",name:"CNC mill",pct:72,status:"Operational",k:{f:"Spindle bearing wear ~8000hrs",w:"Reduce feed 15% on titanium",s:"Coolant guard loose, left side",q:"Vibrates at 4200 RPM"}},
+  {id:"A-02",name:"Lathe",pct:45,status:"Operational",k:{f:"Chuck jaw misaligns quarterly",w:null,s:"E-stop delay ~0.5s",q:null}},
+  {id:"B-03",name:"Press brake",pct:18,status:"Needs attention",k:{f:null,w:null,s:"Foot pedal sticks in cold",q:null}},
+  {id:"B-04",name:"Spot welder",pct:61,status:"Operational",k:{f:"Electrode tips degrade on galv. steel",w:"Double-tap on thick stock",s:"Fume extractor clogs monthly",q:"Timer reads 0.2s fast"}},
+  {id:"C-05",name:"Conveyor belt",pct:35,status:"Operational",k:{f:"Belt tracking drifts on long runs",w:"Tap the tensioner bracket",s:null,q:"Squeaks before jam — listen"}},
+  {id:"C-06",name:"Robot arm",pct:52,status:"Operational",k:{f:"Servo jitter on axis 3 under load",w:"Home axis 3 before each shift",s:"Teach pendant cable fraying",q:"Slower in cold mornings until warm-up"}},
+  {id:"C-07",name:"QC station",pct:28,status:"Operational",k:{f:null,w:null,s:null,q:"Camera needs recalibration weekly"}},
+  {id:"D-07",name:"Compressor",pct:55,status:"Operational",k:{f:"Moisture in lines at >70% humidity",w:"Drain trap every 2hrs in summer",s:"Relief valve last tested 2024",q:null}},
+  {id:"D-08",name:"Generator",pct:22,status:"Needs attention",k:{f:"Fuel filter clogs with old diesel",w:null,s:"Exhaust insulation missing, north",q:null}},
+  {id:"E-09",name:"Packaging line",pct:8,status:"Down",k:{f:null,w:null,s:null,q:"Jams after lunch — possibly thermal"}},
+  {id:"E-10",name:"Shrink wrapper",pct:40,status:"Operational",k:{f:"Film tears at speeds >12m/min",w:"Run at 10m/min for thin gauge",s:null,q:null}},
+  {id:"E-11",name:"Loading dock",pct:15,status:"Operational",k:{f:null,w:null,s:"Dock leveller hydraulic leak",q:null}},
+];
+
+function sel(i) {
+  const m = data[i];
+  document.querySelectorAll('.m-rect').forEach(g => g.querySelector('rect').style.strokeWidth = '1');
+  document.getElementById('m'+i).querySelector('rect').style.strokeWidth = '2.5';
+  const labels = {f:"Failure modes",w:"Workarounds",s:"Safety flags",q:"Known quirks"};
+  const pctColor = m.pct < 25 ? '#E24B4A' : m.pct < 50 ? '#EF9F27' : '#639922';
+  let html = `<div style="font-size:12px;color:var(--color-text-secondary);margin-bottom:10px">${m.status} · Knowledge: ${m.pct}%</div>`;
+  for (const key of ['f','w','s','q']) {
+    const val = m.k[key];
+    html += `<div class="info-row"><span class="info-label">${labels[key]}</span><span class="info-val ${val?'':'empty'}">${val||'Not yet captured'}</span></div>`;
+  }
+  document.getElementById('info-title').textContent = m.id + ' — ' + m.name;
+  document.getElementById('info-body').innerHTML = html;
+  const pctEl = document.getElementById('info-pct');
+  pctEl.style.width = m.pct+'%';
+  pctEl.style.background = pctColor;
+  document.getElementById('info-panel').classList.add('visible');
+}
+</script>
