@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Factory Memory</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 4rem auto; padding: 0 1rem; }
+  button { font-size: 1.25rem; padding: .75rem 1.5rem; cursor: pointer; }
+  button[disabled] { opacity: .5; cursor: not-allowed; }
+  #status { margin-top: 1rem; color: #555; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1>Factory Memory</h1>
+<button id="talk">Connect</button>
+<div id="status">Idle.</div>
+<div id="transcript" style="margin-top:1.5rem; padding:1rem; background:#f5f5f5; border-radius:.5rem; min-height:6em; white-space:pre-wrap; font-family:ui-monospace,monospace;"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/protobufjs@7.2.6/dist/protobuf.min.js"></script>
+<script>
+const PROTO_JSON = {
+  nested: { pipecat: { nested: {
+    TextFrame: { fields: { id: { type: "uint64", id: 1 }, name: { type: "string", id: 2 }, text: { type: "string", id: 3 } } },
+    AudioRawFrame: { fields: { id: { type: "uint64", id: 1 }, name: { type: "string", id: 2 }, audio: { type: "bytes", id: 3 }, sample_rate: { type: "uint32", id: 4 }, num_channels: { type: "uint32", id: 5 }, pts: { type: "uint64", id: 6, options: { proto3_optional: true } } } },
+    TranscriptionFrame: { fields: { id: { type: "uint64", id: 1 }, name: { type: "string", id: 2 }, text: { type: "string", id: 3 }, user_id: { type: "string", id: 4 }, timestamp: { type: "string", id: 5 } } },
+    MessageFrame: { fields: { data: { type: "string", id: 1 } } },
+    Frame: { oneofs: { frame: { oneof: ["text", "audio", "transcription", "message"] } },
+             fields: { text: { type: "TextFrame", id: 1 }, audio: { type: "AudioRawFrame", id: 2 }, transcription: { type: "TranscriptionFrame", id: 3 }, message: { type: "MessageFrame", id: 4 } } }
+  }}}
+};
+
+const root = protobuf.Root.fromJSON(PROTO_JSON);
+const Frame = root.lookupType("pipecat.Frame");
+
+const IN_RATE = 16000;
+const OUT_RATE = 24000;
+const CHUNK_MS = 40;
+const CHUNK_SAMPLES = (IN_RATE * CHUNK_MS) / 1000;
+
+const statusEl = document.getElementById("status");
+const talkBtn = document.getElementById("talk");
+const transcriptEl = document.getElementById("transcript");
+const finals = [];
+
+function renderTranscript(interim) {
+  const finalText = finals.join("\n");
+  transcriptEl.textContent = interim ? (finalText ? finalText + "\n" : "") + "… " + interim : finalText;
+}
+
+let ws = null;
+let micCtx = null;
+let playCtx = null;
+let micNode = null;
+let micSrc = null;
+let micStream = null;
+let pcmBuffer = new Int16Array(0);
+let nextPlayTime = 0;
+
+function setStatus(s) { statusEl.textContent = s; }
+
+function floatToPcm16(float32) {
+  const out = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
+function pcm16ToFloat32(int16) {
+  const out = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) {
+    out[i] = int16[i] / (int16[i] < 0 ? 0x8000 : 0x7fff);
+  }
+  return out;
+}
+
+function appendInt16(a, b) {
+  const merged = new Int16Array(a.length + b.length);
+  merged.set(a, 0);
+  merged.set(b, a.length);
+  return merged;
+}
+
+function sendAudioChunk(int16) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const message = Frame.create({
+    audio: {
+      audio: new Uint8Array(int16.buffer, int16.byteOffset, int16.byteLength),
+      sample_rate: IN_RATE,
+      num_channels: 1,
+    },
+  });
+  const buf = Frame.encode(message).finish();
+  ws.send(buf);
+}
+
+async function startMic() {
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: { sampleRate: IN_RATE, channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  micCtx = new AudioContext({ sampleRate: IN_RATE });
+  await micCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([`
+    class CaptureProcessor extends AudioWorkletProcessor {
+      process(inputs) {
+        const ch = inputs[0][0];
+        if (ch) this.port.postMessage(ch.slice());
+        return true;
+      }
+    }
+    registerProcessor('capture', CaptureProcessor);
+  `], { type: "application/javascript" })));
+
+  micSrc = micCtx.createMediaStreamSource(micStream);
+  micNode = new AudioWorkletNode(micCtx, "capture");
+  micNode.port.onmessage = (e) => {
+    const pcm = floatToPcm16(e.data);
+    pcmBuffer = appendInt16(pcmBuffer, pcm);
+    while (pcmBuffer.length >= CHUNK_SAMPLES) {
+      const chunk = pcmBuffer.slice(0, CHUNK_SAMPLES);
+      pcmBuffer = pcmBuffer.slice(CHUNK_SAMPLES);
+      sendAudioChunk(chunk);
+    }
+  };
+  micSrc.connect(micNode);
+  micNode.connect(micCtx.destination);  // not actually heard, just keeps the graph alive
+}
+
+const PLAYBACK_LEAD = 0.08;  // 80ms cushion so chunks never schedule in the past
+let loggedFirstChunk = false;
+
+function playPcm(int16, sampleRate) {
+  if (!playCtx) playCtx = new AudioContext();  // let browser pick native rate
+  if (!loggedFirstChunk) {
+    console.log("first TTS chunk:", { sampleRate, samples: int16.length, ctxRate: playCtx.sampleRate });
+    loggedFirstChunk = true;
+  }
+  const float = pcm16ToFloat32(int16);
+  const buf = playCtx.createBuffer(1, float.length, sampleRate);
+  buf.copyToChannel(float, 0);
+  const src = playCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(playCtx.destination);
+  const now = playCtx.currentTime;
+  if (nextPlayTime < now + PLAYBACK_LEAD) nextPlayTime = now + PLAYBACK_LEAD;
+  src.start(nextPlayTime);
+  nextPlayTime += buf.duration;
+}
+
+function handleServerFrame(buf) {
+  let frame;
+  try {
+    frame = Frame.decode(new Uint8Array(buf));
+  } catch (e) {
+    console.error("decode failed", e);
+    return;
+  }
+  if (frame.audio && frame.audio.audio && frame.audio.audio.length) {
+    const bytes = frame.audio.audio;
+    const int16 = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+    playPcm(int16, frame.audio.sample_rate || OUT_RATE);
+    setStatus("Speaking…");
+  }
+  if (frame.transcription && frame.transcription.text) {
+    finals.push(frame.transcription.text);
+    renderTranscript("");
+  }
+}
+
+async function start() {
+  talkBtn.disabled = true;
+  setStatus("Connecting…");
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = async () => {
+    setStatus("Listening — say something.");
+    try { await startMic(); }
+    catch (e) { setStatus("Mic error: " + e.message); ws.close(); }
+  };
+  ws.onmessage = (ev) => handleServerFrame(ev.data);
+  ws.onclose = () => { setStatus("Disconnected."); talkBtn.disabled = false; talkBtn.textContent = "Connect"; cleanup(); };
+  ws.onerror = (e) => { console.error(e); setStatus("WebSocket error."); };
+  talkBtn.disabled = false;
+  talkBtn.textContent = "Disconnect";
+  talkBtn.onclick = () => ws && ws.close();
+}
+
+function cleanup() {
+  if (micStream) micStream.getTracks().forEach((t) => t.stop());
+  if (micNode) micNode.disconnect();
+  if (micSrc) micSrc.disconnect();
+  if (micCtx) micCtx.close();
+  micStream = micNode = micSrc = micCtx = null;
+  pcmBuffer = new Int16Array(0);
+  nextPlayTime = 0;
+  loggedFirstChunk = false;
+  talkBtn.onclick = start;
+}
+
+talkBtn.onclick = start;
+</script>
+</body>
+</html>
